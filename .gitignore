@@ -1,0 +1,147 @@
+# =============================================================================
+# Virtual environments
+# =============================================================================
+.venv/
+venv/
+env/
+ENV/
+
+# =============================================================================
+# Python caches and build artifacts
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+build/
+dist/
+eggs/
+.eggs/
+*.egg-info/
+*.egg
+*.so
+.cache/
+pip-wheel-metadata/
+share/python-wheels/
+
+# =============================================================================
+# Testing and coverage
+# =============================================================================
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+*.py,cover
+nosetests.xml
+junit.xml
+
+# =============================================================================
+# Type checking
+# =============================================================================
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyright/
+.ruff_cache/
+
+# =============================================================================
+# Environment files and secrets
+# =============================================================================
+# Real .env files — only the .env.example template is committed
+.env
+.env.*
+!.env.example
+
+# Secrets and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+secrets/
+credentials/
+
+# =============================================================================
+# Authentication tokens and session data
+# =============================================================================
+# OAuth tokens, session cookies, and browser auth state
+tokens/
+*.token
+*.tokens
+auth_tokens/
+session_data/
+
+# Playwright / browser automation session state
+playwright_state/
+browser_data/
+*.storage_state.json
+*storage-state*.json
+
+# =============================================================================
+# Personal academic records and downloaded course materials
+# =============================================================================
+# Brightspace data exports, downloaded course files, grades, etc.
+data/
+downloads/
+course_materials/
+grades/
+submissions/
+*.csv
+*.xlsx
+*.xls
+*.pdf
+
+# =============================================================================
+# Logs and temporary files
+# =============================================================================
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+.tmp/
+logs/
+
+# =============================================================================
+# macOS system files
+# =============================================================================
+.DS_Store
+.DS_Store?
+._*
+.AppleDouble
+.LSOverride
+Icon
+Thumbs.db
+ehthumbs.db
+.Spotlight-V100
+.Trashes
+.fseventsd
+.TemporaryItems
+.VolumeIcon.icns
+
+# =============================================================================
+# IDE and editor files
+# =============================================================================
+.vscode/
+.idea/
+*.iml
+*.iws
+*.ipr
+*.sublime-project
+*.sublime-workspace
+
+# =============================================================================
+# Node.js (if any tooling is added later)
+# =============================================================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
