@@ -1,0 +1,45 @@
+{
+  "_comment": "FICTIONAL DATA — This file contains fabricated course records for development and testing purposes only. It does not represent any real academic records, grades, or enrollment status.",
+  "courses": [
+    {
+      "course_id": "2024FA-CS25000",
+      "course_code": "CS 250",
+      "course_name": "Computer Architecture",
+      "semester": "Fall 2024",
+      "credits": 4,
+      "enrollment_status": "completed"
+    },
+    {
+      "course_id": "2024FA-CS25100",
+      "course_code": "CS 251",
+      "course_name": "Data Structures and Algorithms",
+      "semester": "Fall 2024",
+      "credits": 3,
+      "enrollment_status": "completed"
+    },
+    {
+      "course_id": "2025SP-CS24300",
+      "course_code": "CS 243",
+      "course_name": "Systems Programming",
+      "semester": "Spring 2025",
+      "credits": 3,
+      "enrollment_status": "enrolled"
+    },
+    {
+      "course_id": "2025SP-CS24000",
+      "course_code": "CS 240",
+      "course_name": "Programming in C",
+      "semester": "Spring 2025",
+      "credits": 3,
+      "enrollment_status": "enrolled"
+    },
+    {
+      "course_id": "2025SP-MA26100",
+      "course_code": "MA 261",
+      "course_name": "Multivariate Calculus",
+      "semester": "Spring 2025",
+      "credits": 4,
+      "enrollment_status": "enrolled"
+    }
+  ]
+}

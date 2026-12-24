@@ -25,8 +25,14 @@ dev = [
     "ruff>=0.4",
 ]
 
+[project.scripts]
+purdue-assistant = "purdue_assistant.server:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+purdue_assistant = ["fixtures/*.json"]
 
 # ---------------------------------------------------------------------------
 # Ruff — linting and formatting
@@ -51,6 +57,10 @@ ignore = []
 
 [tool.ruff.lint.isort]
 known-first-party = ["purdue_assistant"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use plain assert statements (S101) and don't need full type annotations (ANN).
+"tests/**" = ["S101", "ANN"]
 
 [tool.ruff.format]
 quote-style = "double"
