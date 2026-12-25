@@ -4,60 +4,100 @@ A personal academic assistant for Purdue University D2L Brightspace, built with 
 
 This is a personal project and portfolio piece, developed incrementally with a focus on clean architecture and security.
 
-> **Current state:** The server is running and exposes three working tools backed by a local sample data file. It does not connect to Brightspace yet.
+> **Current state:** The server exposes six working tools backed by a local sample data file containing fictional Purdue courses. It does not connect to Brightspace yet.
 
 ---
 
 ## Available MCP tools
 
-| Tool | Description |
-|---|---|
-| `get_server_status` | Returns the application name, version, and running status. Use this to verify connectivity. |
-| `echo` | Returns the supplied message unchanged. Use this to verify parameter passing. |
-| `get_enrolled_courses` | Returns currently enrolled courses. Currently reads from a local sample JSON fixture — not from Brightspace. |
+| Tool | Arguments | Description |
+|---|---|---|
+| `get_server_status` | — | Returns application name, version, and running status. |
+| `echo` | `message: str` | Returns the message unchanged. Use to verify connectivity. |
+| `get_all_courses` | — | Returns all course records regardless of enrollment status. |
+| `get_enrolled_courses` | — | Returns only currently enrolled courses. |
+| `get_course_details` | `course_id: str` | Returns a single course by its unique ID. |
+| `get_courses_by_semester` | `semester: str` | Returns all courses for a given semester. Case-insensitive. |
+
+All academic tools read from a local sample fixture. **They do not connect to Brightspace.**
+
+---
+
+## Data models
+
+### Why Pydantic instead of raw dictionaries
+
+The data provider used to return plain Python dicts. The problem with dicts is that there are no guarantees: a missing key, a negative number stored as a string, or an unrecognised status value all pass through silently until they cause a confusing failure somewhere downstream.
+
+Pydantic models fix this at the point where data enters the application:
+
+- **Validation on construction** — a `ValidationError` is raised immediately when a record is parsed, naming exactly which field failed and why.
+- **Type safety** — after parsing, every field is the type its annotation declares. `course.credits` is always an `int`.
+- **Serialisation** — `course.model_dump()` converts a validated object back to a plain dict for JSON output, with no manual field mapping.
+- **Self-documenting** — the model class is the authoritative description of a course record, readable at a glance.
+
+### Course model
+
+```python
+class Course(BaseModel):
+    course_id:         str              # e.g. "2025SP-CS24300"
+    course_code:       str              # e.g. "CS 243"
+    course_name:       str              # e.g. "Artificial Intelligence Basics"
+    semester:          str              # e.g. "Spring 2025"
+    credits:           int              # >= 0
+    enrollment_status: EnrollmentStatus # enrolled | completed | dropped | waitlisted
+```
+
+`EnrollmentStatus` is a `StrEnum` (Python 3.11+), so `EnrollmentStatus.enrolled == "enrolled"` is `True` and JSON serialisation works without a custom encoder.
 
 ---
 
 ## Architecture
 
-The application is composed of four independent layers:
-
 ```
 AI Client (ChatGPT / MCP-compatible assistant)
         │  MCP protocol (stdio)
         ▼
-MCP Server  ──►  Application Logic  ──►  Data Provider
-(server.py)      (future modules)        (data_provider.py)
-                                              │
-                                              ▼
-                                    fixtures/sample_courses.json
-                                    (Brightspace API in future)
+MCP Server  (server.py)
+        │  calls
+        ▼
+Data Provider  (data_provider.py)
+        │  reads & validates
+        ▼
+fixtures/sample_courses.json  →  list[Course]
+        │  .model_dump() + json.dumps()
+        ▼
+JSON string returned to AI client
 ```
 
 | Layer | File | Responsibility |
 |---|---|---|
-| **AI Client** | — | Natural language understanding and reasoning (e.g. ChatGPT). |
-| **MCP Server** | `server.py` | Registers tools with `MCPServer`; handles the MCP protocol over stdio. |
-| **Application Logic** | _(planned)_ | Grade calculation, assignment filtering, validation. |
-| **Data Provider** | `data_provider.py` | Loads and filters academic data. Swappable: replace it to use Brightspace without changing the tool signatures. |
+| **MCP Server** | `server.py` | Registers tools; serialises `Course` objects at the boundary. |
+| **Data Provider** | `data_provider.py` | Loads, validates, and filters course data. Swappable for Brightspace. |
+| **Models** | `models.py` | `Course` and `EnrollmentStatus` — validation and serialisation. |
+| **Fixture** | `fixtures/sample_courses.json` | Fictional courses for development and testing. |
 
-### How a tool call flows end-to-end
+The data provider is the **only** place that knows where data comes from. When Brightspace integration is ready, only `data_provider.py` changes; `server.py` and the tool signatures stay the same.
+
+### End-to-end data flow example
 
 ```
-AI client
-  → JSON-RPC tools/call (get_enrolled_courses)
-  → server.py:get_enrolled_courses()
-  → data_provider.get_enrolled_courses()
+AI client calls get_course_details(course_id="2025SP-CS24300")
+  → server.py:get_course_details("2025SP-CS24300")
+  → data_provider.get_course_details("2025SP-CS24300")
   → reads fixtures/sample_courses.json
-  → filters to enrollment_status == "enrolled"
-  → returns list[dict]
-  → SDK serialises as TextContent JSON
-  → AI client receives course list
+  → parses all records into list[Course] via Pydantic
+  → finds course with matching course_id
+  → returns Course object
+  → server.py calls course.model_dump() → plain dict
+  → json.dumps() → JSON string
+  → SDK wraps in TextContent / CallToolResult
+  → AI client receives {"course_id": "2025SP-CS24300", "course_code": "CS 243", ...}
 ```
 
 ### Sample data vs. Brightspace integration
 
-The `get_enrolled_courses` tool currently reads from `src/purdue_assistant/fixtures/sample_courses.json`, a file containing **fictional course records** that do not represent any real academic data. This is intentional — it allows the MCP server and all tools to be built, tested, and demonstrated without requiring a live Brightspace connection. When Brightspace integration is ready, only `data_provider.py` will change.
+`fixtures/sample_courses.json` contains **fictional course records** that do not represent any real academic data. This lets the entire server and all tools be built, tested, and demonstrated without a Brightspace connection.
 
 ---
 
@@ -67,8 +107,8 @@ The `get_enrolled_courses` tool currently reads from `src/purdue_assistant/fixtu
 |---|---|
 | Python 3.11+ | Primary language |
 | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) v2 with `MCPServer` | MCP server framework |
-| [Pydantic](https://docs.pydantic.dev/) v2 | Structured data models and validation _(planned)_ |
-| [HTTPX](https://www.python-httpx.org/) | Async HTTP client for future Brightspace API requests |
+| [Pydantic](https://docs.pydantic.dev/) v2 | Data validation and serialisation |
+| [HTTPX](https://www.python-httpx.org/) | Async HTTP client for future Brightspace requests |
 | [python-dotenv](https://github.com/theskumar/python-dotenv) | Local environment configuration |
 | [pytest](https://pytest.org/) + pytest-asyncio | Testing |
 | [Ruff](https://docs.astral.sh/ruff/) | Linting and formatting |
@@ -82,16 +122,18 @@ purdue-assistant/
 ├── src/
 │   └── purdue_assistant/
 │       ├── __init__.py              # Package, __version__
-│       ├── server.py                # MCPServer definition and tool registration
-│       ├── data_provider.py         # Loads and filters academic data
+│       ├── server.py                # MCPServer and all tool definitions
+│       ├── data_provider.py         # Loads, validates, and filters course data
+│       ├── models.py                # Course and EnrollmentStatus (Pydantic)
 │       └── fixtures/
-│           └── sample_courses.json  # Fictional sample data for development
+│           └── sample_courses.json  # Fictional sample data
 ├── tests/
-│   ├── test_server.py               # MCP tool discovery and invocation tests
-│   └── test_data_provider.py        # Data loading and filtering tests
+│   ├── test_models.py               # Course model validation and serialisation
+│   ├── test_data_provider.py        # Data loading, filtering, and error handling
+│   └── test_server.py               # MCP tool discovery and invocation (all 6 tools)
 ├── .env.example                     # Configuration template (no real credentials)
 ├── .gitignore
-├── pyproject.toml                   # Project metadata, dependencies, tool config
+├── pyproject.toml
 └── README.md
 ```
 
@@ -107,29 +149,21 @@ purdue-assistant/
 ### Setup
 
 ```bash
-# Clone the repository
 git clone https://github.com/AgamRandhawa07/Purdue-Assistant.git
 cd Purdue-Assistant
 
-# Create a virtual environment
 python3 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 
-# Install dependencies (includes dev tools)
 pip install -e ".[dev]"
 
-# Copy the environment template
 cp .env.example .env
-# Edit .env to add credentials when they become available
 ```
 
 ### Verify the installation
 
 ```bash
-# Check the package is importable and returns a version
 python -c "import purdue_assistant; print(purdue_assistant.__version__)"
-
-# Run the test suite
 pytest
 ```
 
@@ -137,81 +171,71 @@ pytest
 
 ## Running the server
 
-The server communicates over stdio. It is intended to be launched by an MCP client (such as ChatGPT Desktop or MCP Inspector), not run interactively in a terminal.
+The server communicates over stdio. It is intended to be launched by an MCP client, not run interactively.
 
-**Via the installed script:**
 ```bash
+# Via the installed script
 purdue-assistant
-```
 
-**Via the Python module:**
-```bash
+# Via the Python module
 python -m purdue_assistant.server
 ```
 
-Both commands start the server and block, reading JSON-RPC messages from stdin and writing responses to stdout. Press `Ctrl+C` to stop.
+---
+
+## Example tool calls
+
+Using MCP Inspector or any MCP client:
+
+```
+get_server_status()
+→ {"name": "Purdue Assistant", "version": "0.1.0", "status": "running"}
+
+get_enrolled_courses()
+→ [{"course_id": "2025SP-CS24300", "course_code": "CS 243", ...}, ...]
+
+get_course_details(course_id="2025SP-CS24000")
+→ {"course_id": "2025SP-CS24000", "course_code": "CS 240",
+   "course_name": "Programming in C", "semester": "Spring 2025",
+   "credits": 3, "enrollment_status": "enrolled"}
+
+get_course_details(course_id="INVALID-ID")
+→ {"error": "No course found with course_id 'INVALID-ID'. Check the ID and try again."}
+
+get_courses_by_semester(semester="Fall 2024")
+→ [{"course_code": "CS 250", ...}, {"course_code": "CS 251", ...}]
+
+get_courses_by_semester(semester="summer 1999")
+→ []
+```
 
 ---
 
 ## Testing with MCP Inspector
 
-MCP Inspector is an interactive browser-based tool for manually testing MCP servers. It lets you discover tools, call them with custom arguments, and inspect the raw JSON-RPC messages.
-
-### Install MCP Inspector
-
-MCP Inspector is distributed as an npm package. You need Node.js installed.
-
-```bash
-npm install -g @modelcontextprotocol/inspector
-```
-
-Or run it without installing:
-
-```bash
-npx @modelcontextprotocol/inspector
-```
-
-### Launch with the Purdue Assistant server
-
-Activate your virtual environment first, then run:
+MCP Inspector is an interactive browser-based tool for manually testing MCP servers. Node.js is required.
 
 ```bash
 source .venv/bin/activate
 npx @modelcontextprotocol/inspector purdue-assistant
 ```
 
-This tells Inspector to launch `purdue-assistant` as a subprocess and communicate with it over stdio. A local web server starts and Inspector opens in your browser.
-
-### Expected results for each tool
-
-| Tool | Arguments | Expected result |
-|---|---|---|
-| `get_server_status` | _(none)_ | JSON: `{"name": "Purdue Assistant", "version": "0.1.0", "status": "running"}` |
-| `echo` | `message`: `"hello"` | `"hello"` |
-| `get_enrolled_courses` | _(none)_ | JSON array of 3 courses (CS 243, CS 240, MA 261) with `enrollment_status: "enrolled"` |
+This launches `purdue-assistant` as a child process, communicates over stdio, and opens Inspector in your browser. From there you can list all six tools, call them with custom arguments, and inspect the raw JSON-RPC messages.
 
 ---
 
 ## Development
 
-Activate the virtual environment before working:
-
 ```bash
 source .venv/bin/activate
-```
 
-**Run tests:**
-```bash
+# Run all 73 tests
 pytest -v
-```
 
-**Lint:**
-```bash
+# Lint
 ruff check src/ tests/
-```
 
-**Format:**
-```bash
+# Format
 ruff format src/ tests/
 ```
 
@@ -219,9 +243,7 @@ ruff format src/ tests/
 
 ## Security notes
 
-This repository will never contain real credentials, API tokens, session cookies, or personal academic data. All sensitive files are excluded by `.gitignore`. Use `.env` for local secrets and ensure it is never committed.
-
-The fixture file `sample_courses.json` contains **fictional data only** and is safe to commit.
+This repository will never contain real credentials, API tokens, session cookies, or personal academic data. All sensitive files are excluded by `.gitignore`. The fixture file is fictional and safe to commit.
 
 ---
 
@@ -231,6 +253,6 @@ The fixture file `sample_courses.json` contains **fictional data only** and is s
 |---|---|
 | **Phase 1 — Initial setup** | ✅ Complete |
 | **Phase 2 — MCP server + sample data** | ✅ Complete |
-| **Phase 3 — Pydantic data models** | Planned |
+| **Phase 3 — Pydantic models + expanded tools** | ✅ Complete |
 | **Phase 4 — Application logic** | Planned |
 | **Phase 5 — Brightspace integration** | Planned |
