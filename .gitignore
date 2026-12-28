@@ -145,3 +145,9 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Additional sensitive local files
+storage_state.json
+*.db
+*.sqlite
+*.sqlite3
