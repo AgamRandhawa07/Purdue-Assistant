@@ -4,7 +4,7 @@ A personal academic assistant for Purdue University D2L Brightspace, built with 
 
 This is a personal project and portfolio piece, developed incrementally with a focus on clean architecture and security.
 
-> **Current state:** The server exposes six working tools backed by a local sample data file containing fictional Purdue courses. It does not connect to Brightspace yet.
+> **Current state:** The server exposes six working tools backed by a local sample data file containing fictional Purdue courses. Configuration and an HTTP client skeleton for the Brightspace API are in place. Official Brightspace API access requires university administrator approval — see `docs/brightspace-integration.md` for the full picture.
 
 ---
 
@@ -119,18 +119,24 @@ AI client calls get_course_details(course_id="2025SP-CS24300")
 
 ```
 purdue-assistant/
+├── docs/
+│   └── brightspace-integration.md   # API research, auth blockers, next steps
 ├── src/
 │   └── purdue_assistant/
 │       ├── __init__.py              # Package, __version__
 │       ├── server.py                # MCPServer and all tool definitions
 │       ├── data_provider.py         # Loads, validates, and filters course data
 │       ├── models.py                # Course and EnrollmentStatus (Pydantic)
+│       ├── config.py                # Settings loaded from env / .env file
+│       ├── brightspace_client.py    # Read-only HTTP client skeleton (no OAuth yet)
 │       └── fixtures/
 │           └── sample_courses.json  # Fictional sample data
 ├── tests/
 │   ├── test_models.py               # Course model validation and serialisation
 │   ├── test_data_provider.py        # Data loading, filtering, and error handling
-│   └── test_server.py               # MCP tool discovery and invocation (all 6 tools)
+│   ├── test_server.py               # MCP tool discovery and invocation (all 6 tools)
+│   ├── test_config.py               # Settings loading, validation, SecretStr security
+│   └── test_brightspace_client.py   # HTTP client with mocked transport
 ├── .env.example                     # Configuration template (no real credentials)
 ├── .gitignore
 ├── pyproject.toml
@@ -247,6 +253,14 @@ This repository will never contain real credentials, API tokens, session cookies
 
 ---
 
+## Brightspace integration status
+
+Direct Brightspace API access requires registering an OAuth 2.0 application through the institution's **Manage Extensibility** admin tool — a permission that individual students do not have. This means app registration requires Purdue IT approval. See [`docs/brightspace-integration.md`](docs/brightspace-integration.md) for a full summary of the research, the relevant API endpoints, and the available paths forward.
+
+The `config.py` module loads Brightspace credentials from `.env` when present, and `brightspace_client.py` provides the HTTP layer needed to call the API once a valid token is available. Neither is wired into any MCP tool yet.
+
+---
+
 ## Development status
 
 | Phase | Status |
@@ -254,5 +268,5 @@ This repository will never contain real credentials, API tokens, session cookies
 | **Phase 1 — Initial setup** | ✅ Complete |
 | **Phase 2 — MCP server + sample data** | ✅ Complete |
 | **Phase 3 — Pydantic models + expanded tools** | ✅ Complete |
-| **Phase 4 — Application logic** | Planned |
-| **Phase 5 — Brightspace integration** | Planned |
+| **Phase 4 — Brightspace research + HTTP foundation** | ✅ Complete |
+| **Phase 5 — Brightspace integration** | Blocked pending Purdue IT registration |
